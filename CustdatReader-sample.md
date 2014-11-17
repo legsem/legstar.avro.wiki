@@ -2,7 +2,7 @@ When you unzip the distribution file, you get a *samples* folder that contains t
 
 This sample shows how you could read a Mainframe file, whose records are described by a COBOL copybook, and get each record in turn as an [Avro Specific Record](http://avro.apache.org/docs/current/api/java/org/apache/avro/specific/package-summary.html#package_description)
 
-The sample comes with an [Ant](http://ant.apache.org/) script that performs the following steps:
+The sample comes with an [Ant](http://ant.apache.org/) script called *build.xml* that performs the following steps:
 
 ##1. Run the Cob2AvroTransMain utility
 
@@ -159,7 +159,7 @@ The second step in the ant script is to compile the generated java classes produ
 
 The important thing is to have the classpath right with all needed libraries being under the *lib* folder.
 
-This also compile the sample code under the *samples/java* folder.
+This also compile the sample code from the *samples/java* folder.
 
 In the *com.legstar.avro.cob2avro.samples* package, you will find the CustdatReader.java source. It looks like this:
 
