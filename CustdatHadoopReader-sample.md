@@ -1,6 +1,6 @@
-This sample only differs from the [CustReader sample](CustReader-sample) in that it runs in an Apache Hadoop environment. So it helps if you read the [CustReader sample](CustReader-sample) page first.
+This sample only differs from the [CustdatReader sample](CustdatReader-sample) in that it runs in an Apache Hadoop environment. So it helps if you read the [CustdatReader sample](CustdatReader-sample) page first.
 
-Before you run this sample please make sure you have a recent version of Hadoop properly installed. This release was tested with Apache Hadoop 2.4.1.
+Before you run this sample please make sure you have a recent version of Hadoop properly installed. This release was tested with [Apache Hadoop 2.4.1](http://www.us.apache.org/dist/hadoop/common/hadoop-2.4.1/).
 
 The hadoop sample comes with an [Ant](http://ant.apache.org/) script called *build-hadoop.xml*.
 
