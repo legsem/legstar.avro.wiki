@@ -1,4 +1,4 @@
-When you unzip the distribution file, you get a sample folder that contains the CustdatReader sample.
+When you unzip the distribution file, you get a *samples* folder that contains the CustdatReader sample.
 
 This sample shows how you could read a Mainframe file, whose records are described by a COBOL copybook, and get each record in turn as an [Avro Specific Record](http://avro.apache.org/docs/current/api/java/org/apache/avro/specific/package-summary.html#package_description)
 
@@ -13,8 +13,8 @@ The ant script fragment that runs the utility looks like this:
 ```xml
     <target name="generate" depends="init">
         <java classname="com.legstar.avro.generator.Cob2AvroTransMain" fork="true" failonerror="true">
-            <arg line="-i ${cobdir} -o ${gendir} -cp ${classpath}"/>
-            <classpath path="${classpath}"/>
+            <arg line="-i ${cobdir} -o ${gendir} -cp ${project.classpath}"/>
+            <classpath path="${project.classpath}"/>
         </java>
     </target>
 
@@ -46,7 +46,7 @@ The sample COBOL copybook describes a record from the Mainframe file found under
 ```
   Cob2AvroTransMain generates several artifacts, mainly:
 
-* An [Avro schema](http://avro.apache.org/docs/1.7.7/spec.html#schemas) called custdat.avsc under the *gen/avsc* sub folder. That schema should look like:
+* An [Avro schema](http://avro.apache.org/docs/current/spec.html#schemas) called custdat.avsc under the *gen/avsc* sub folder. That schema should look like:
 
 ```json
 {
@@ -159,9 +159,9 @@ The second step in the ant script is to compile the generated java classes produ
 
 The important thing is to have the classpath right with all needed libraries being under the *lib* folder.
 
-##3. Compile the CustdatReader sample
+This also compile the sample code under the *samples/java* folder.
 
-The third step is to compile the CustdatReader sample file which looks like this:
+In the *com.legstar.avro.cob2avro.samples* package, you will find the CustdatReader.java source. It looks like this:
 
 ```java
 public class CustdatReader {
@@ -178,8 +178,10 @@ public class CustdatReader {
 
         Schema schema = new Schema.Parser().parse(new File(AVRO_SHEMA_PATH));
 
-        ZosFileDatumReader < CustomerData > reader = new ZosFileDatumReader < CustomerData >(
-                new File(ZOS_FILE_PATH), true, schema,
+        File inFile = new File(ZOS_FILE_PATH);
+
+        ZosVarRdwDatumReader < CustomerData > reader = new ZosVarRdwDatumReader < CustomerData >(
+                new FileInputStream(inFile), inFile.length(), schema,
                 new CustomerDataBinding());
 
         while (reader.hasNext()) {
@@ -197,16 +199,14 @@ public class CustdatReader {
         }
 
     }
-
-}
 ```
 This simple class starts by parsing the Avro schema produced in step 1.
 
-The ZosFileDatumReader class is then used to read the Mainframe file. This Reader implements the Iterator interface and allows you to easily read records one at a time.
+The ZosVarRdwDatumReader class is then used to read the Mainframe file. This Reader expects mainframe records to be variable in size and each one starting with a [Record Descriptor Word (RDW)](http://en.wikipedia.org/wiki/Data_set_(IBM_mainframe)#Record_format_.28RECFM.29).
 
-The ZosFileDatumReader#next method directly produces an Avro specific record instance.
+This Reader implements the Iterator interface and allows you to easily read records one at a time: the ZosVarRdwDatumReader#next method directly produces an Avro specific record instance.
 
-##4. Run the sample
+##3. Run the sample
 
 The last step in the ant script is to run the sample.
 
