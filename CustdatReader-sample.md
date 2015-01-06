@@ -4,16 +4,16 @@ This sample shows how you could read a Mainframe file, whose records are describ
 
 The sample comes with an [Ant](http://ant.apache.org/) script called *build.xml* that performs the following steps:
 
-##1. Run the Cob2AvroTransMain utility
+##1. Run the Cob2AvroGeneratorMain utility
 
-The Cob2AvroTransMain utility, which is included in the distribution, takes as input the CUSTDAT.cob COBOL copybook from the *cobol* sub folder.
+The Cob2AvroGeneratorMain utility, which is included in the distribution, takes as input the CUSTDAT.cob COBOL copybook from the *cobol* sub folder.
 
 The ant script fragment that runs the utility looks like this:
 
 ```xml
     <target name="generate" depends="init">
-        <java classname="com.legstar.avro.generator.Cob2AvroTransMain" fork="true" failonerror="true">
-            <arg line="-i ${cobdir} -o ${gendir} -cp ${project.classpath}"/>
+        <java classname="com.legstar.avro.generator.Cob2AvroGeneratorMain" fork="true" failonerror="true">
+            <arg line="-i ${cobdir} -o ${gendir} -p ${genpkgpfx}"/>
             <classpath path="${project.classpath}"/>
         </java>
     </target>
@@ -21,7 +21,9 @@ The ant script fragment that runs the utility looks like this:
 ```
 The *cobdir* variable points to the folder containing COBOL copybooks and the *gendir* folder is where you want generated artifacts to be stored.
 
-The sample COBOL copybook describes a record from the Mainframe file found under the *data* sub folder and looks like this:
+The *genpkgpfx* variable is the package name prefix for generated java classes (the complete package name is built from that prefix followed by the COBOL file name).
+
+The sample CUSTDAT COBOL copybook describes a record from the Mainframe file found under the *data* sub folder and looks like this:
 
 ```cobol
        01  CUSTOMER-DATA.
@@ -44,7 +46,7 @@ The sample COBOL copybook describes a record from the Mainframe file found under
                  15 TRANSACTION-AMOUNT       PIC S9(13)V99 COMP-3.
                  15 TRANSACTION-COMMENT      PIC X(9).
 ```
-  Cob2AvroTransMain generates several artifacts, mainly:
+  Cob2AvroGeneratorMain generates several artifacts, mainly:
 
 * An [Avro schema](http://avro.apache.org/docs/current/spec.html#schemas) called custdat.avsc under the *gen/avsc* sub folder. That schema should look like:
 
@@ -149,9 +151,9 @@ The sample COBOL copybook describes a record from the Mainframe file found under
   "namespace":"com.legstar.avro.specific.custdat"
 }
 ```
-* [LegStar COBOL binding](http://www.legsem.com/legstar/legstar-core/legstar-coxbgen/ch01.html#d4e33) classes which have the ability to transform Mainframe records to java beans instances. The generated binding classes are under the *gen/java* sub folder in the *com.legstar.avro.beans* package.
+* LegStar Converter support classes which are used to transform Mainframe records to java. The generated converter support classes are under the *gen/java* sub folder in the *com.legstar.avro.samples.custdat* package (unless you changed the default *genpkgpfx* variable). These classes start with the prefix "Cobol".
 
-* A set of [Avro Specific Records](http://avro.apache.org/docs/current/api/java/org/apache/avro/specific/package-summary.html#package_description) that match the CUSTDAT COBOL copybook. The Avro classes are also under the *gen/java* sub folder but in the *com.legstar.avro.specific* package.
+* A set of [Avro Specific Records](http://avro.apache.org/docs/current/api/java/org/apache/avro/specific/package-summary.html#package_description) that match the CUSTDAT COBOL copybook. The Avro classes are also under the *gen/java* sub folder, also under the *com.legstar.avro.samples.custdat* package.
 
 ##2. Compile generated java code
 
@@ -161,7 +163,7 @@ The important thing is to have the classpath right with all needed libraries bei
 
 This also compile the sample code from the *samples/java* folder.
 
-In the *com.legstar.avro.cob2avro.samples* package, you will find the CustdatReader.java source. It looks like this:
+In the *com.legstar.avro.samples.custdat* package, you will find the CustdatReader.java source. It looks like this:
 
 ```java
 public class CustdatReader {
@@ -181,8 +183,8 @@ public class CustdatReader {
         File inFile = new File(ZOS_FILE_PATH);
 
         ZosVarRdwDatumReader < CustomerData > reader = new ZosVarRdwDatumReader < CustomerData >(
-                new FileInputStream(inFile), inFile.length(), schema,
-                new CustomerDataBinding());
+                new FileInputStream(inFile), inFile.length(),
+                new CobolCustomerData(), schema);
 
         while (reader.hasNext()) {
             CustomerData avroRecord = reader.next();
@@ -199,6 +201,8 @@ public class CustdatReader {
         }
 
     }
+
+}
 ```
 This simple class starts by parsing the Avro schema produced in step 1.
 

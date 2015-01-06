@@ -31,7 +31,7 @@ This runs the hadoop command line utility passing a number of parameters.
 
 * The --config parameter and the next argument places Hadoop in local (non-distributed) mode
 
-* Next comes the name of the java class for the MapReduce job. In our case, it is *com.legstar.avro.cob2avro.samples.CustdatHadoopReader*
+* Next comes the name of the java class for the MapReduce job. In our case, it is *com.legstar.avro.samples.custdat.CustdatHadoopReader*
 
 * Then comes the location of the input mainframe file on the file system
 
@@ -66,10 +66,10 @@ public class CustdatHadoopReader extends Configured implements Tool {
 
         FileInputFormat.addInputPath(job, new Path(args[0]));
         job.setInputFormatClass(ZosRdwAvroInputFormat.class);
+        Cob2AvroJob.setInputKeyCobolContext(job, EbcdicCobolContext.class);
+        Cob2AvroJob.setInputKeyRecordType(job, CobolCustomerData.class);
+        Cob2AvroJob.setInputRecordMatcher(job, CustdatZosRdwRecordMatcher.class);
         AvroJob.setInputKeySchema(job, CustomerData.getClassSchema());
-        Cob2AvroJob.setInputKeyBindingClass(job, CustomerDataBinding.class);
-        Cob2AvroJob.setInputRecordMatcherClass(job,
-                CustdatZosRdwRecordMatcher.class);
         job.setMapperClass(MyMapper.class);
 
         FileOutputFormat.setOutputPath(job, new Path(args[1]));
@@ -107,10 +107,9 @@ public class CustdatHadoopReader extends Configured implements Tool {
     }
 
 }
-
 ```
 
-This is a relatively classic counting job where we count how many times the same customer name is used in the incoming mainframe file.
+This is a classic counting job where we count how many times the same customer name appears in the incoming mainframe file.
 
 Actually, there are only a few differences from a situation where you would be [reading Avro records directly off an Avro file](http://avro.apache.org/docs/current/mr.html).
 
@@ -123,17 +122,16 @@ The major differences are:
 The *ZosRdwAvroInputFormat* class used as the input format. This is part of the legstar.avro delivery and where most of the complexity related to dealing with Hadoop is hidden.
 
 ```java
-        Cob2AvroJob.setInputKeyBindingClass(job, CustomerDataBinding.class);
+        Cob2AvroJob.setInputKeyRecordType(job, CobolCustomerData.class);
 ```
 
-This instructs the Reader as to what LegStar binding class should be used. *CustomerDataBinding* is one of the classes that was generated and compiled during the first 2 steps of *build-hadoop.xml*.
+This instructs the Reader as to what LegStar converter support class should be used. *CobolCustomerData* is one of the classes that was generated and compiled during the first 2 steps of *build-hadoop.xml*.
 
 ```java
-        Cob2AvroJob.setInputRecordMatcherClass(job,
-                CustdatZosRdwRecordMatcher.class);
+        Cob2AvroJob.setInputRecordMatcher(job, CustdatZosRdwRecordMatcher.class);
 ```
 
-This last configuration instruction is needed because of [Hadoop MapReduce splits](http://wiki.apache.org/hadoop/HadoopMapReduce). If the incoming mainframe file is large enough, its content will be delivered to the MapReduce jobs in splits. Each split is a section of the incoming file and MapReduce jobs can run in parallel, potentially on different nodes.
+This configuration parameter is needed because of [Hadoop MapReduce splits](http://wiki.apache.org/hadoop/HadoopMapReduce). If the incoming mainframe file is large enough, its content will be delivered to the MapReduce jobs in splits. Each split is a section of the incoming file and MapReduce jobs can run in parallel, potentially on different nodes.
 
 Because the Hadoop splitting logic is unaware of where mainframe records start and end in the incoming file, splits tend to occur outside record boundaries.
 
@@ -144,41 +142,14 @@ The *CustdatZosRdwRecordMatcher* code is there to help us skip such remnants of 
 Please note that *CustdatZosRdwRecordMatcher* was not generated, it is hand written code that is specific to the mainframe file provided as a sample. It looks like this:
 
 ```java
-public class CustdatZosRdwRecordMatcher extends AbstractZosRecordMatcher {
+public class CustdatZosRdwRecordMatcher extends RdwCobolComplexTypeFinder {
 
-    /**
-     * The 10 first bytes of a record are laid out like this:
-     * <ul>
-     * <li>First 4 bytes are an integer with a value between 62 and 185</li>
-     * <li>Next 6 characters are EBCDIC digits</li>
-     * </ul>
-     * 
-     * @param hostData the bytes to test for a match
-     * @param start where to start matching
-     * @param length total length of the buffer
-     * @return true if the start position matches the start of a CUSTOMER-DATA
-     *         record.
-     */
-    public boolean doMatch(byte[] hostData, int start, int length) {
-        int rdw = ZosVarRdwDatumReader.getRawRdw(hostData, start, length);
-        if (rdw < 58 || rdw > 181) {
-            return false;
-        }
-        for (int i = start + 4; i < start + 10; i++) {
-            int v = hostData[i] & 0xFF;
-            if (v < 240 || v > 249) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    public int signatureLen() {
-        return 10;
+    public CustdatZosRdwRecordMatcher() {
+        super(new EbcdicCobolContext(), new CobolCustomerData(), "customerId");
     }
 
 }
 ```
 
-As you can see, this looks for the signature of a record by examining a sliding sequence of 10 bytes where the first 4 bytes must be a valid RDW and the next 6 must contain valid EBCDIC digit characters.
+This looks for the signature of a CobolCustomerData record by checking fields from the start for the record to the "customerId" field (inclusive), verifying that data conforms to these fields types. Once a sequence of bytes conforming to that signature is found, we consider we found the start of a record.
 
